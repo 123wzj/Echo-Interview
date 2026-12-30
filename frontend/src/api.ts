@@ -3,6 +3,7 @@ export type Draft = {
   prompt: string;
   answer: string;
   kind: "review" | "practice";
+  use_ai?: boolean;
 };
 export type Review = Draft & {
   id: string;
@@ -51,7 +52,10 @@ export async function api(
   );
   if (!res.ok)
     throw new Error(
-      "请求未完成，请检查本地服务。追踪编号 " +
+      (res.status === 502
+        ? "模型请求失败，请检查配置或切换到离线模式。"
+        : "请求未完成，请检查本地服务。") +
+        "追踪编号 " +
         (res.headers.get("X-Trace-Id") ?? "不可用"),
     );
   return res.status === 204 ? undefined : res.json();

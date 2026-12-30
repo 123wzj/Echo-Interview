@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "provider-api-token"
+description = "Model provider key"
+regex = '''\b(?:pk|sk)-[A-Za-z0-9_-]{28,}\b'''

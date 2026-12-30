@@ -5,7 +5,9 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:18769", channel: "chrome" },
   webServer: {
     command:
-      "conda run --no-capture-output -n interview-agent python -m backend.tests.serve_ui",
+      process.env.GITHUB_ACTIONS === "true"
+        ? "python -m backend.tests.serve_ui"
+        : "conda run --no-capture-output -n interview-agent python -m backend.tests.serve_ui",
     cwd: "..",
     url: "http://127.0.0.1:18769/api/health",
     reuseExistingServer: false,

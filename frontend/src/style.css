@@ -610,3 +610,27 @@ summary {
     line-height: 1.6;
   }
 }
+.smart,
+.consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.smart {
+  padding: 12px 0;
+  justify-content: space-between;
+}
+.smart button {
+  color: var(--teal);
+  white-space: nowrap;
+  min-height: 40px;
+}
+.consent input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--teal);
+}

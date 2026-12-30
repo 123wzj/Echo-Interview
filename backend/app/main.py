@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager, contextmanager
-from typing import Literal
+from threading import Lock
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -13,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .coach import OfflineCoach
 from .config import Settings
 from .db import connect, migrate
+from .providers import Models, ProviderError
 from .telemetry import provider
 
 
@@ -23,6 +25,15 @@ class Entry(BaseModel):
     title: str = Field(min_length=1, max_length=80)
     prompt: str = Field(min_length=1, max_length=500)
     answer: str = Field(min_length=1, max_length=5000)
+    use_ai: bool = False
+
+
+class Search(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    query: str = Field(min_length=1, max_length=150)
+    documents: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(
+        min_length=1, max_length=12
+    )
 
 
 def current_user() -> str:
@@ -42,6 +53,9 @@ WHERE i.owner_id=?
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or Settings()
     coach = OfflineCoach()
+    models = Models(cfg)
+    review_lock = Lock()
+    search_lock = Lock()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -92,11 +106,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def invalid(request, exc):
         return JSONResponse({"detail": "请检查字段长度和格式。"}, status_code=422)
 
+    @app.exception_handler(ProviderError)
+    async def unavailable(request, exc):
+        return JSONResponse(
+            {"detail": "模型暂不可用，请检查配置或切换到离线模式。"}, status_code=502
+        )
+
     @app.get("/api/health")
     def health():
         with connect(cfg.sqlite_path) as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
-        return {"status": "ok", "mode": "offline", "schema": version}
+        return {
+            "status": "ok",
+            "mode": "opt-in" if models.chat_ready else "offline",
+            "schema": version,
+            "chat_configured": models.chat_ready,
+            "search_configured": models.search_ready,
+        }
+
+    @app.post("/api/topics/search")
+    def search(item: Search):
+        with search_lock, stage("topics.search"):
+            return models.search(item.query, item.documents)
 
     @app.get("/api/reviews")
     def list_reviews(user: str = Depends(current_user)):
@@ -108,16 +139,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/reviews")
     def review(item: Entry, user: str = Depends(current_user)):
+        # One local process. Serialize retries without holding a SQL transaction over HTTP.
+        with review_lock:
+            return save(item, user)
+
+    def save(item: Entry, user: str):
         key = str(item.request_id)
-        with stage("coach.evaluate", attributes={"policy_version": coach.version}):
-            feedback = coach.evaluate(item.answer)
-        with stage("sqlite.save") as span, connect(cfg.sqlite_path) as db:
-            db.execute("BEGIN IMMEDIATE")
+        version = "ai-review-v1" if item.use_ai else coach.version
+        with connect(cfg.sqlite_path) as db:
             old = db.execute(SELECT + " AND i.request_id=?", (user, key)).fetchone()
             if old:
-                if any(old[f] != getattr(item, f) for f in ("kind", "title", "prompt", "answer")):
+                if old["policy_version"] != version or any(
+                    old[f] != getattr(item, f) for f in ("kind", "title", "prompt", "answer")
+                ):
                     raise HTTPException(409, "请求编号已被其他内容使用。")
                 return dict(old)
+        with stage("coach.evaluate", attributes={"policy_version": version}):
+            feedback = (
+                models.evaluate(item.prompt, item.answer)
+                if item.use_ai
+                else coach.evaluate(item.answer)
+            )
+        with stage("sqlite.save") as span, connect(cfg.sqlite_path) as db:
+            db.execute("BEGIN IMMEDIATE")
             iid, qid = uuid4().hex, uuid4().hex
             db.execute("INSERT OR IGNORE INTO users(id) VALUES(?)", (user,))
             db.execute(
@@ -135,7 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 (
                     uuid4().hex,
                     qid,
-                    coach.version,
+                    version,
                     feedback.finding,
                     feedback.suggestion,
                     feedback.evidence,

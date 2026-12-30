@@ -22,6 +22,8 @@ class LocalSpans(SpanProcessor):
         self.log.addHandler(self.handler)
 
     def on_end(self, span):
+        if span.context is None or span.start_time is None or span.end_time is None:
+            return
         failed = not span.status.is_ok
         attrs = span.attributes
         event = {

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
   AudioLines,
@@ -24,7 +23,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { api, filterItems, randomId, type Draft, type Review } from "./api";
+import {
+  api,
+  filterItems,
+  randomId,
+  traceparent,
+  type Draft,
+  type Review,
+} from "./api";
 import { topics, type Topic } from "./topics";
 import "./style.css";
 
@@ -67,7 +73,17 @@ const examples = [
   finding: "这段示例回答还有可以展开的地方。",
 }));
 
-function App() {
+export function App() {
+  const [cap, setCap] = useState({
+    chat_configured: false,
+    search_configured: false,
+  });
+  const [ranking, setRanking] = useState<{
+    query: string;
+    items?: Topic[];
+    failed?: boolean;
+  }>();
+  const request = useRef(0);
   const [page, setPage] = useState(0);
   const [rows, setRows] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,7 +105,28 @@ function App() {
     0,
     page === 0 ? 4 : undefined,
   );
-  const filteredTopics = filterItems(topics, query);
+  const result = ranking?.query === query && page === 3 ? ranking : undefined;
+  const filteredTopics = result?.items ?? filterItems(topics, query);
+  async function rank() {
+    const id = ++request.current;
+    setRanking({ query });
+    try {
+      const response = await fetch("/api/topics/search", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          traceparent: traceparent(),
+        },
+        body: JSON.stringify({ query, documents: topics.map((t) => t.prompt) }),
+      });
+      if (!response.ok) throw new Error();
+      const indices: number[] = await response.json();
+      if (id === request.current)
+        setRanking({ query, items: indices.map((i) => topics[i]) });
+    } catch {
+      if (id === request.current) setRanking({ query, failed: true });
+    }
+  }
   async function load() {
     setLoading(true);
     try {
@@ -103,8 +140,14 @@ function App() {
   }
   useEffect(() => {
     void load();
+    void fetch("/api/health")
+      .then((r) => r.json())
+      .then(setCap)
+      .catch(() => {});
   }, []);
   function go(n: number) {
+    request.current++;
+    setRanking(undefined);
     setPage(n);
     setQuery("");
     window.scrollTo(0, 0);
@@ -127,7 +170,7 @@ function App() {
     dialog.current?.showModal();
     dialog.current?.scrollTo(0, 0);
   }
-  function change(field: keyof Draft, value: string) {
+  function change(field: keyof Draft, value: string | boolean) {
     key.current = randomId();
     setDraft({ ...draft, [field]: value });
   }
@@ -199,7 +242,7 @@ function App() {
         <div className="local">
           <ShieldCheck size={19} />
           <div>
-            本地工作区<small>数据仅保存在本机</small>
+            本地工作区<small>记录保存在本机</small>
           </div>
         </div>
       </aside>
@@ -215,7 +258,12 @@ function App() {
                   aria-label="搜索"
                   placeholder="搜索标题或问题"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  maxLength={150}
+                  onChange={(e) => {
+                    request.current++;
+                    setRanking(undefined);
+                    setQuery(e.target.value);
+                  }}
                 />
               </label>
             )}
@@ -343,6 +391,29 @@ function App() {
                   <small>{filteredTopics.length} 道</small>
                 )}
               </div>
+              {page === 3 && cap.search_configured && query.trim() && (
+                <div className="smart">
+                  <small>
+                    {result?.failed
+                      ? "检索未完成，当前显示关键词结果。"
+                      : result?.items
+                        ? "已按语义相关度排序，最多显示五道题。"
+                        : "语义检索会将搜索词和内置题目发送给硅基流动。"}
+                  </small>
+                  {result?.items ? (
+                    <button onClick={() => setRanking(undefined)}>
+                      恢复关键词
+                    </button>
+                  ) : (
+                    <button
+                      onClick={rank}
+                      disabled={!!result && !result.failed}
+                    >
+                      {result && !result.failed ? "检索中…" : "语义检索"}
+                    </button>
+                  )}
+                </div>
+              )}
               {filteredTopics.slice(0, page === 0 ? 4 : undefined).map((t) => {
                 const i = topics.indexOf(t),
                   Icon = icons[i % 5];
@@ -370,7 +441,8 @@ function App() {
           )}
         </div>
         <footer>
-          <span /> 离线演示 · 表达提示来自本地规则，未接入 AI 服务
+          <span /> 默认使用本地表达规则
+          {cap.chat_configured ? " · 可按次选择 AI 复盘" : ""}
         </footer>
       </main>
       <dialog
@@ -396,7 +468,9 @@ function App() {
           <article>
             <small>
               {detail.trace_id
-                ? "已保存在本机 · 规则演示"
+                ? detail.policy_version.startsWith("ai-")
+                  ? "已保存在本机 · AI 复盘"
+                  : "已保存在本机 · 规则演示"
                 : "示例记录 · 未写入个人数据"}
             </small>
             <h3>{detail.title}</h3>
@@ -487,7 +561,18 @@ function App() {
                 onChange={(e) => change("answer", e.target.value)}
               />
             </label>
-            <small>仅保存到本地，使用离线规则提供表达提示。</small>
+            {cap.chat_configured ? (
+              <label className="consent">
+                <input
+                  type="checkbox"
+                  checked={draft.use_ai ?? false}
+                  onChange={(e) => change("use_ai", e.target.checked)}
+                />
+                使用 AI 复盘，将本题问题和回答发送到配置的模型服务
+              </label>
+            ) : (
+              <small>仅保存到本地，使用离线规则提供表达提示。</small>
+            )}
             <div className="bottom">
               <button disabled={busy} className="primary">
                 {busy ? "保存中…" : "保存并查看复盘"}
@@ -504,4 +589,3 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
