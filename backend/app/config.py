@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     reranker_model: str = ""
     asr_provider: Literal["mock"] = "mock"
     asr_api_key: SecretStr = SecretStr("")
-    search_provider: Literal["mock"] = "mock"
+    search_provider: Literal["mock", "tavily"] = "mock"
     search_api_key: SecretStr = SecretStr("")
     otel_traces_exporter: Literal["none", "otlp"] = "none"
     otel_exporter_otlp_endpoint: str = ""

@@ -11,6 +11,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import bank, harness, management, profiles
 from .coach import OfflineCoach
 from .config import Settings
 from .db import connect, migrate
@@ -122,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "schema": version,
             "chat_configured": models.chat_ready,
             "search_configured": models.search_ready,
+            "tavily_configured": cfg.search_provider == "tavily"
+            and bool(cfg.search_api_key.get_secret_value()),
         }
 
     @app.post("/api/topics/search")
@@ -198,4 +201,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(404, "没有找到这条记录。")
         return Response(status_code=204)
 
+    profiles.install(app, cfg, current_user)
+    bank.install(app, cfg, current_user)
+    management.install(app, cfg, current_user)
+    harness.install(app, cfg, models, stage, current_user)
     return app

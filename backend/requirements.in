@@ -1,4 +1,7 @@
 fastapi>=0.119,<1
+pypdf>=7.4.2,<8
+python-docx>=1.2,<2
+python-multipart>=0.0.37,<1
 httpx>=0.28,<1
 pydantic-settings>=2.10,<3
 uvicorn>=0.36,<1

@@ -2,13 +2,17 @@
 
 import json
 import math
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 import httpx
 from pydantic import SecretStr
 
+from . import profiles
 from .coach import Feedback
 from .config import Settings
+
+usage: ContextVar[int | None] = ContextVar("usage", default=None)
 
 
 class ProviderError(Exception):
@@ -42,6 +46,14 @@ class Models:
     def _post(self, base: str, key: SecretStr, path: str, payload: dict) -> dict:
         if self.cfg.app_env == "test" and self.transport is None:
             raise ProviderError("Real model calls disabled in tests")
+        meta = profiles.meter.get()
+        if (
+            meta
+            and "messages" in payload
+            and profiles.estimate(json.dumps(payload, ensure_ascii=False))
+            > meta.get("budget", 1000000)
+        ):
+            raise ProviderError("Context budget exceeded")
         url = urlsplit(base)
         if (
             url.scheme != "https"
@@ -65,6 +77,10 @@ class Models:
                 data = response.json()
                 if not isinstance(data, dict):
                     raise ProviderError("Invalid response")
+                profiles.record(payload, data)
+                stats = data.get("usage")
+                if isinstance(stats, dict) and isinstance(stats.get("total_tokens"), int):
+                    usage.set(stats["total_tokens"])
                 return data
         except (ValueError, httpx.HTTPError):
             raise ProviderError("Model request failed") from None
@@ -78,7 +94,7 @@ class Models:
             c.llm_api_key,
             "chat/completions",
             {
-                "model": c.llm_model,
+                "model": profiles.model_name.get() or c.llm_model,
                 "messages": [
                     {"role": "system", "content": system},
                     {"role": "user", "content": content},
@@ -92,6 +108,51 @@ class Models:
             return value.strip()
         except (KeyError, IndexError, TypeError, ValueError):
             raise ProviderError("Invalid completion") from None
+
+    def tool_chat(self, system, content, tools, invoke):
+        """A single bounded tool round followed by a final text completion."""
+        if not self.chat_ready:
+            raise ProviderError()
+        c = self.cfg
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
+        tokens = []
+        try:
+            for turn in range(2):
+                payload = {
+                    "model": profiles.model_name.get() or c.llm_model,
+                    "messages": messages,
+                    "tools": tools,
+                    "tool_choice": "none" if turn else "auto",
+                }
+                usage.set(None)
+                obj = self._post(c.llm_base_url, c.llm_api_key, "chat/completions", payload)
+                if usage.get() is not None:
+                    tokens.append(usage.get())
+                message = obj["choices"][0]["message"]
+                calls = message.get("tool_calls") or []
+                if not calls:
+                    value = message["content"]
+                    if not isinstance(value, str) or not value.strip():
+                        raise ValueError
+                    return value
+                if turn or len(calls) > 6:
+                    raise ValueError
+                messages.append({"role": "assistant", "content": None, "tool_calls": calls})
+                used = set()
+                for call in calls:
+                    fn = call["function"]
+                    name = fn["name"]
+                    if name in used:
+                        result = "重复调用已跳过"
+                    else:
+                        used.add(name)
+                        result = invoke(name, json.loads(fn["arguments"]))
+                    messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+        except (AttributeError, TypeError, KeyError, ValueError, IndexError):
+            raise ProviderError("Invalid tool response") from None
+        finally:
+            usage.set(sum(tokens) if tokens else None)
+        raise ProviderError()
 
     def evaluate(self, prompt: str, answer: str) -> Feedback:
         text = self.chat(
@@ -150,6 +211,10 @@ class Models:
             )
 
         top = sorted(range(len(documents)), key=score, reverse=True)[:5]
+        return [top[i] for i in self.rerank(query, [documents[j] for j in top])]
+
+    def rerank(self, query, documents):
+        top = list(range(len(documents)))
         c = self.cfg
         result = self._post(
             c.siliconflow_base_url,

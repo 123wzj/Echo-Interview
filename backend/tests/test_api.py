@@ -37,7 +37,7 @@ def payload():
 def test_migration_replay_and_persistence(cfg, payload):
     migrate(cfg.sqlite_path)
     with TestClient(create_app(cfg)) as client:
-        assert client.get("/api/health").json()["schema"] == 1
+        assert client.get("/api/health").json()["schema"] == 4
         row = client.post("/api/reviews", json=payload).json()
         assert row["evidence"] == payload["answer"]
         assert client.post("/api/reviews", json=payload).json() == row

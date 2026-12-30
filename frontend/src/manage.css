@@ -1,0 +1,248 @@
+@media (min-width: 841px) {
+  aside {
+    overflow-y: auto;
+  }
+  aside nav {
+    margin-top: 28px;
+    gap: 5px;
+  }
+  aside nav button {
+    padding: 12px 14px;
+  }
+  aside .local {
+    padding-top: 15px;
+  }
+}
+.manager .lead {
+  margin-bottom: 22px;
+  gap: 16px;
+}
+.manager .lead p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.manager .infoBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 17px;
+  margin-block: 18px;
+  color: #356b5c;
+  background: #edf7f2;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.manager .manageGrid {
+  display: grid;
+  grid-template-columns: minmax(245px, 30%) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.manager .manageGrid .card {
+  padding: 22px;
+}
+.manager .manageGrid input {
+  margin: 16px 0;
+}
+.manager .miniSearch {
+  max-width: 235px;
+}
+.manager .row.picked {
+  background: #f0f8f4;
+}
+.manager .row {
+  padding: 15px 10px;
+  border-radius: 10px;
+}
+.manager .manageRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 17px;
+  padding: 20px 4px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.manager .grow {
+  flex: 1;
+  min-width: 180px;
+}
+.manager .grow p {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  margin: 6px 0;
+}
+.manager .grow strong + code {
+  margin-left: 10px;
+}
+.manager .grow code {
+  color: #53786f;
+}
+.manager .manageRow .bar {
+  margin: 0;
+}
+.manager .manageRow button.switch {
+  background: #f4f5f6;
+  color: #43554f;
+}
+.manager .manageRow button.switch::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.65;
+}
+.manager .manageRow button.on {
+  background: #e4f5ed;
+  color: var(--teal);
+}
+.manager .blank {
+  text-align: center;
+  color: var(--muted);
+  padding: 70px 16px;
+  line-height: 2;
+}
+.manager .resumeText {
+  background: #f7faf9;
+  padding: 19px;
+  border-radius: 10px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+}
+dialog.managerModal {
+  width: min(660px, 94vw);
+  overflow-wrap: anywhere;
+}
+.managerModal label:not(.drop, .opt) {
+  display: block;
+  margin: 18px 0;
+  font-size: 14px;
+}
+.managerModal label select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.managerModal input[type="radio"] {
+  width: auto;
+}
+.managerModal small {
+  line-height: 1.8;
+}
+.extras {
+  border: 1px solid var(--line);
+  background: #f8faf9;
+  border-radius: 12px;
+  padding: 12px 17px;
+}
+.extras h4 {
+  margin-top: 0;
+}
+@media (max-width: 900px) {
+  .manager .manageGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profiles fieldset,
+.importBox fieldset {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+}
+.importBox label:not(.drop),
+.profiles label:not(.opt) {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.profiles input,
+.profiles textarea,
+.importBox textarea,
+.importBox input,
+.splitFields select {
+  max-width: 100%;
+  min-width: 0;
+}
+.splitFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+.importRow,
+.turn,
+.traceInfo {
+  background: #f6faf9;
+  border: 1px solid var(--line);
+  padding: 16px 20px;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.turn {
+  border-left: 3px solid var(--teal);
+}
+.turn p {
+  line-height: 1.8;
+  margin: 10px 0;
+}
+.scrollChoices {
+  max-height: 360px;
+  overflow: auto;
+}
+.profileGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.roleTabs {
+  margin: 10px 0 20px;
+}
+.profiles .opt {
+  margin: 12px 0;
+  align-items: flex-start;
+  line-height: 1.6;
+}
+.profiles .opt input {
+  margin-top: 5px;
+}
+.profiles h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.profiles small,
+.importBox small {
+  line-height: 1.8;
+}
+.timeline .childStep {
+  border-left: 2px solid #c2dbd5;
+  padding-left: 15px;
+}
+.traceInfo > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(30px, 4fr) 55px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin: 9px 0;
+}
+.traceInfo meter {
+  width: 100%;
+}
+.traceInfo > div span:last-child {
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .traceInfo {
+    padding: 12px;
+  }
+  .timeline .childStep {
+    padding-left: 6px;
+  }
+}
