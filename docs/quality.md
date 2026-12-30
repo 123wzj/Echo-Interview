@@ -13,6 +13,8 @@
 
 GitHub 仓库设置另外管理 CodeQL、Dependabot 安全更新、密钥扫描、推送保护和 main 分支保护。Dependabot 每周检查 Actions、前端和 Python 依赖。不要自动合并大版本升级。单人维护采用 PR、最新分支、四项检查及对话解决，无最低人工批准人数。没有自动部署任务。
 
+开发依赖与运行时分开维护。ChromaDB 1.5.9 涉及 GHSA-36p7-vc44-83pf、GHSA-xph7-9rjv-w5fr、GHSA-2wm9-hf6c-p5cr 和 GHSA-f4j7-r4q5-qw2c。当前只在测试子进程中用隔离临时目录和合成数据验证嵌入式存储，不启用服务端，不加载外部索引或不可信配置。运行时从 backend/requirements.in 安装，不能使用开发环境或 Windows 测试快照作为服务器镜像。接入个人数据前重新核查修复版本和隔离机制。
+
 ## 本机 AI 代码审查
 
 审查在本地 push 到 origin 时触发。为了让公开 PR 无法访问个人模型密钥，GitHub Actions 不接入该模型。审查只显示在安装钩子的本机终端，其他协作者或网页提交不会运行该钩子。审查提示不承担合并门禁。

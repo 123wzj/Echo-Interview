@@ -1,4 +1,6 @@
 -r requirements.in
+# Embedded storage regression only. Keep out of the deployed API environment.
+chromadb==1.5.9
 pytest>=8,<10
 pytest-cov>=7,<8
 pyright>=1.1.400,<2
