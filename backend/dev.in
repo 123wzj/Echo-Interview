@@ -1,5 +1,5 @@
 -r requirements.in
 pytest>=8,<10
 pytest-cov>=7,<8
-pyright>=1.1.400,<2
+pyright>=1.1.414,<2
 ruff>=0.13,<1
