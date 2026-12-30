@@ -1,0 +1,6 @@
+name: interview-agent
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - chromadb==1.5.9
