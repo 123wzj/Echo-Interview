@@ -19,13 +19,14 @@ sequenceDiagram
     A-->>B: 记录 + X-Trace-Id
 ```
 
-React 通过同源 /api 访问服务。开发时 Vite 代理至 127.0.0.1:8000。SQLite 短操作使用标准库连接，FastAPI 同步端点在线程池执行。M0 无后台常驻进程、外部模型或自动记忆写入。规则适配器只检查常见表达词，给出前 100 个字符的原文节选，无法判断技术正误。正式异步分析须换成带证据校验的工作流。
+React 通过同源 /api 访问服务。开发时 Vite 代理至 127.0.0.1:8000。SQLite 短操作使用标准库连接，FastAPI 同步端点在线程池执行。M0 默认离线，规则适配器只检查常见表达词，无法判断技术正误。启用可选模型需要本地配置和用户主动触发。原文节选由服务端从回答前 100 个字符取得。自动记忆写入和异步分析仍待开发。
 
 | HTTP 接口 | 输入 | 成功与失败 |
 | --- | --- | --- |
-| GET /api/health | 无 | 返回运行模式及 schema 版本 |
+| GET /api/health | 无 | 返回运行模式、schema 版本和配置是否齐全，不验证上游通道 |
+| POST /api/topics/search | query 和内置题目 documents | 经向量召回和重排后返回最多五个原始索引，失败保留关键词路径 |
 | GET /api/reviews | 无 | 本地身份下全部记录倒序，包含回答及反馈。M1 分页并拆出详情 |
-| POST /api/reviews | request_id 为 UUID，kind 为 review 或 practice，title、prompt、answer 为字符串 | 200 返回记录。重复提交同一内容返回首次结果；409 编号冲突；422 无效请求不给出原始输入 |
+| POST /api/reviews | request_id 为 UUID，kind 为 review 或 practice，title、prompt、answer 为字符串，use_ai 默认 false | 200 返回记录。重复提交同一内容返回首次结果。409 编号冲突，422 无效请求，502 上游失败不保存伪结果 |
 | DELETE /api/reviews/{id} | 记录 ID | 204 已删除，404 不存在或无权限 |
 
 正文中的 trace_id 标识生成结果的请求，重试响应头 X-Trace-Id 标识本次请求。删除后记录及证据被清理，日志只保留脱敏执行元数据。当前本地用户由服务端固定，不能在未接入真实认证和 CSRF 防护前对外开放。

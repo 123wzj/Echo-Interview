@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run only the trusted copy installed inside the local Git directory.
+[ "$1" = origin ] || exit 0
+hook_dir=$(git rev-parse --git-path hooks)
+exec conda run --no-capture-output -n interview-agent python -I "$hook_dir/echo-aicr.py"

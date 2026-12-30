@@ -9,6 +9,7 @@
 | 表、索引、约束、迁移、恢复 | [数据库设计](docs/database.md) |
 | API、工作流、配置与追踪 | [技术架构](docs/architecture.md) |
 | 如何纠错、记忆和改进策略 | [Agent 专项设计](docs/agent-design.md) |
+| CI、分支保护、AI 审查及本地模型 | [质量检查与私有配置](docs/quality.md) |
 
 ![工作台预览](docs/previews/desktop.png)
 
@@ -46,15 +47,17 @@ Get-Content .\logs\events.jsonl -Tail 10
 3. 点击“重新练习”，重新回答并保存。回到“面试复盘”，可以搜索、查看或确认删除记录。重启后记录仍在本机。
 4. 如需覆盖路径和日志级别，在项目根创建被忽略的 `.env.local`，变量见 [.env.example](.env.example)。相对路径从项目根解析，环境变量优先。默认数据为 `data/app.sqlite3`，启动时顺序执行 [SQL 迁移](backend/migrations/001_workspace.sql)。不要把开发库指向生产文件。
 
-**使用边界**　本地单用户，未接入真实鉴权。请只用合成样本，勿绑定公网。M0 的“模拟”是内置问题和表达词规则，不能判断专业正确性。Chroma 只在隔离测试中验证，未接入个人数据。录音转写、云模型、联网面经、向量召回、跨设备同步和策略自动优化均为规划能力。当前页面没有远程模型调用。
+**使用边界**　本地单用户，未接入真实鉴权。请只用合成样本，勿绑定公网。默认使用离线规则。配置本地服务后可按次选择 AI 复盘或题库语义检索，调用前请核对外发范围。自动化测试仅使用合成数据和模拟响应。Chroma 目前只在隔离测试中验证。录音转写、联网面经、私人知识库检索、跨设备同步和策略自动优化仍待开发。
 
 ## 检查与测试
 
 ```powershell
-conda run -n interview-agent python -m ruff check backend
-conda run -n interview-agent python -m ruff format --check backend
-conda run --no-capture-output -n interview-agent python -m pytest
-pnpm --dir frontend test
+conda run -n interview-agent python -m ruff check backend tools
+conda run -n interview-agent python -m ruff format --check backend tools
+conda run -n interview-agent python -m pyright
+conda run --no-capture-output -n interview-agent python -m pytest --cov=backend.app
+pnpm --dir frontend lint
+pnpm --dir frontend coverage
 pnpm --dir frontend build
 pnpm --dir frontend e2e
 ```
